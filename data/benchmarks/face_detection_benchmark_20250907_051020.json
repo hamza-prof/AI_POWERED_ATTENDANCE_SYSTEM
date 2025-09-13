@@ -1,0 +1,9 @@
+{
+    "average_fps": 21.039529596318488,
+    "average_latency_ms": 47.52957975709593,
+    "min_latency_ms": 14.211177825927734,
+    "max_latency_ms": 1330.167531967163,
+    "total_frames": 154,
+    "total_faces_detected": 154,
+    "average_faces_per_frame": 1.0
+}

@@ -1,0 +1,22 @@
+numpy==1.24.3
+opencv-python>=4.5.0
+torch>=1.9.0
+torchvision>=0.10.0
+streamlit==1.12.0
+altair==4.2.2
+mysql-connector-python>=8.0.0
+pandas==1.5.3
+pillow>=8.0.0
+dlib>=19.22.0
+facenet-pytorch>=2.5.2
+scikit-learn>=0.24.0
+ultralytics  # for YOLOv8
+python-dotenv==0.19.1
+fastapi==0.68.1
+uvicorn==0.15.0
+python-multipart==0.0.5
+plotly==5.5.0
+requests==2.26.0
+openpyxl==3.0.9
+python-jose==3.3.0
+passlib==1.7.4
