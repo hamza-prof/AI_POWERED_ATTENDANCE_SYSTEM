@@ -131,8 +131,7 @@ async def mark_attendance(record: AttendanceRecord):
                 'student_id': record.student_id,
                 'timestamp': datetime.now(),
                 'confidence': record.confidence,
-                'method': 'face_recognition_with_liveness',
-                'liveness_verified': record.is_live
+                'method': 'face'
             }
             
             if not db.record_attendance(attendance_data):
@@ -278,7 +277,7 @@ async def start_session(session: SessionBase):
                 'session_date': start_time.date(),
                 'start_time': start_time.time(),
                 'end_time': end_time.time(),
-                'status': 'active'
+                'status': 'ongoing'
             }
             
             session_id = db.create_session(session_data)

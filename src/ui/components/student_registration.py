@@ -128,6 +128,44 @@ class StudentRegistration:
                 help="Select the student's enrollment date"
             )
             
+            # Session selection (optional but recommended)
+            sessions_map = {}
+            session_to_course = {}
+            with DatabaseManager() as db:
+                if db.connect():
+                    query = (
+                        "SELECT session_id, course_id, session_date, start_time, end_time "
+                        "FROM class_sessions ORDER BY session_date DESC, start_time DESC LIMIT 100"
+                    )
+                    try:
+                        if hasattr(db, 'fetch_all'):
+                            rows = db.fetch_all(query)
+                        else:
+                            db.cursor.execute(query)
+                            rows = db.cursor.fetchall()
+                    except Exception:
+                        rows = []
+                    for row in rows:
+                        if isinstance(row, dict):
+                            sid = row['session_id']
+                            label = f"{row['course_id']} - {row['session_date']} {row['start_time']}–{row['end_time']}"
+                            course_id = row['course_id']
+                        else:
+                            sid = row[0]
+                            label = f"{row[1]} - {row[2]} {row[3]}–{row[4]}"
+                            course_id = row[1]
+                        sessions_map[sid] = label
+                        session_to_course[sid] = course_id
+            selected_session_id = None
+            if sessions_map:
+                selected_session_id = st.selectbox(
+                    "Assign to Session (enrolls in its course)",
+                    options=list(sessions_map.keys()),
+                    format_func=lambda x: sessions_map.get(x, str(x))
+                )
+            else:
+                st.info("No sessions found yet. You can create a session from the backend or proceed without assignment.")
+            
             # Submit button
             submit_button = st.form_submit_button("Proceed to Photo Capture")
             
@@ -148,7 +186,9 @@ class StudentRegistration:
                     'first_name': first_name,
                     'last_name': last_name,
                     'email': email,
-                    'enrollment_date': enrollment_date
+                    'enrollment_date': enrollment_date,
+                    'selected_session_id': selected_session_id,
+                    'selected_course_id': session_to_course.get(selected_session_id) if selected_session_id else None
                 }
                 st.session_state.registration_step = 'photo'
                 st.rerun()
@@ -207,6 +247,30 @@ class StudentRegistration:
                         # Register in database
                         with DatabaseManager() as db:
                             if db.add_student(student):
+                                # Optionally enroll student into selected session's course
+                                if student.get('selected_course_id'):
+                                    try:
+                                        if hasattr(db, 'enroll_student_in_course'):
+                                            db.enroll_student_in_course(
+                                                student['student_id'],
+                                                student['selected_course_id'],
+                                                student['enrollment_date']
+                                            )
+                                        else:
+                                            # Fallback to direct insert if helper not available yet
+                                            query = (
+                                                "INSERT INTO student_courses (student_id, course_id, enrollment_date) "
+                                                "VALUES (%s, %s, %s) "
+                                                "ON DUPLICATE KEY UPDATE enrollment_date = VALUES(enrollment_date)"
+                                            )
+                                            db.cursor.execute(query, (
+                                                student['student_id'],
+                                                student['selected_course_id'],
+                                                student['enrollment_date']
+                                            ))
+                                            db.connection.commit()
+                                    except Exception as ex:
+                                        st.warning(f"Enrollment step skipped: {ex}")
                                 st.success("Student registered successfully!")
                                 # Update embeddings database
                                 st.info("Updating face recognition database...")

@@ -3,6 +3,12 @@ Database schema for the Smart Classroom Attendance System.
 This module contains the SQL statements for creating the database tables.
 """
 
+CREATE_DATABASE = """
+CREATE DATABASE IF NOT EXISTS attendance_system
+  DEFAULT CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+"""
+
 CREATE_STUDENTS_TABLE = """
 CREATE TABLE IF NOT EXISTS students (
     student_id VARCHAR(20) PRIMARY KEY,

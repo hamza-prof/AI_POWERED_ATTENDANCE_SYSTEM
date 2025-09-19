@@ -77,7 +77,9 @@ class DatabaseManager:
                 CREATE_CLASS_SESSIONS_TABLE,
                 CREATE_STUDENT_COURSES_TABLE,
                 CREATE_ATTENDANCE_RECORDS_TABLE,
-                CREATE_ATTENDANCE_SUMMARY_TABLE
+                CREATE_ATTENDANCE_SUMMARY_TABLE,
+                CREATE_PRESENCE_VERIFICATION_TABLE,
+                CREATE_EARLY_DEPARTURE_TABLE
             )
 
             tables = [
@@ -86,7 +88,9 @@ class DatabaseManager:
                 CREATE_CLASS_SESSIONS_TABLE,
                 CREATE_STUDENT_COURSES_TABLE,
                 CREATE_ATTENDANCE_RECORDS_TABLE,
-                CREATE_ATTENDANCE_SUMMARY_TABLE
+                CREATE_ATTENDANCE_SUMMARY_TABLE,
+                CREATE_PRESENCE_VERIFICATION_TABLE,
+                CREATE_EARLY_DEPARTURE_TABLE
             ]
 
             for table in tables:
@@ -119,6 +123,21 @@ class DatabaseManager:
             return True
         except Error as e:
             print(f"Error adding student: {e}")
+            return False
+
+    def enroll_student_in_course(self, student_id: str, course_id: str, enrollment_date: Any) -> bool:
+        """Enroll a student into a course."""
+        try:
+            query = """
+            INSERT INTO student_courses (student_id, course_id, enrollment_date)
+            VALUES (%s, %s, %s)
+            ON DUPLICATE KEY UPDATE enrollment_date = VALUES(enrollment_date)
+            """
+            self.cursor.execute(query, (student_id, course_id, enrollment_date))
+            self.connection.commit()
+            return True
+        except Error as e:
+            print(f"Error enrolling student in course: {e}")
             return False
 
     def close(self):
@@ -174,6 +193,24 @@ class DatabaseManager:
         except Error as e:
             print(f"Error recording attendance: {e}")
             return False
+
+    def fetch_all(self, query: str, params: Optional[List[Any]] = None) -> List[Dict[str, Any]]:
+        """Execute a SELECT and return all rows as list of dicts."""
+        try:
+            self.cursor.execute(query, params or [])
+            return self.cursor.fetchall()
+        except Error as e:
+            print(f"Error fetching records: {e}")
+            return []
+
+    def fetch_one(self, query: str, params: Optional[List[Any]] = None) -> Optional[Dict[str, Any]]:
+        """Execute a SELECT and return a single row as dict."""
+        try:
+            self.cursor.execute(query, params or [])
+            return self.cursor.fetchone()
+        except Error as e:
+            print(f"Error fetching record: {e}")
+            return None
 
     def __enter__(self):
         """Context manager entry."""

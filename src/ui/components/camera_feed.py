@@ -18,6 +18,9 @@ from src.face_recognition.attendance_pipeline import AttendanceSystem
 class CameraFeed:
     def __init__(self):
         """Initialize the camera feed component"""
+        # Fixed display size for camera feed
+        self.frame_width = 960
+        self.frame_height = 540
         if 'attendance_system' not in st.session_state:
             st.session_state.attendance_system = AttendanceSystem(
                 detection_confidence=0.5,
@@ -95,6 +98,12 @@ class CameraFeed:
         with col2:
             if st.button("Toggle Camera", key="camera_toggle"):
                 st.session_state.camera_active = not st.session_state.camera_active
+                # Reload embeddings when (re)starting camera so new registrations are recognized
+                if st.session_state.camera_active:
+                    try:
+                        st.session_state.attendance_system.recognizer.load_embedding_database()
+                    except Exception:
+                        pass
         
         # Create placeholder for video feed
         video_placeholder = st.empty()
@@ -118,8 +127,9 @@ class CameraFeed:
                     # Convert BGR to RGB
                     display_frame = cv2.cvtColor(display_frame, cv2.COLOR_BGR2RGB)
                     
-                    # Display the frame
-                    video_placeholder.image(display_frame, channels="RGB", use_column_width=True)
+                    # Resize to fixed dimensions and display the frame
+                    display_frame = cv2.resize(display_frame, (self.frame_width, self.frame_height))
+                    video_placeholder.image(display_frame, channels="RGB", width=self.frame_width)
                     
                     # Add a small delay to reduce CPU usage
                     time.sleep(0.1)
@@ -134,7 +144,7 @@ class CameraFeed:
             # Show placeholder image when camera is inactive
             video_placeholder.markdown("""
                 <div style="display: flex; justify-content: center; align-items: center; 
-                            height: 400px; background-color: #2d2d2d; color: white;
+                            height: 540px; background-color: #2d2d2d; color: white;
                             border-radius: 10px;">
                     <div style="text-align: center;">
                         <h3>Camera Feed Inactive</h3>

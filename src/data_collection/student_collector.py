@@ -219,8 +219,10 @@ class StudentDataCollector:
         """
         print("\nUpdating embeddings database...")
         try:
+            import sys
             script_path = Path("src/face_recognition/process_faces.py")
-            subprocess.run(["python", str(script_path)], check=True)
+            project_root = Path(__file__).resolve().parent.parent.parent
+            subprocess.run([sys.executable, str(script_path)], check=True, cwd=str(project_root))
             print("Successfully updated embeddings database")
             return True
         except subprocess.CalledProcessError as e:

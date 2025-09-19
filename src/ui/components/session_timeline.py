@@ -24,35 +24,45 @@ class SessionTimeline:
         }
         
     def get_session_records(self, session_id: int):
-        """Get all attendance records for a session"""
+        """Get all attendance records for a session from DB"""
         with DatabaseManager() as db:
-            # TODO: Implement actual database query
-            # For now, returning sample data
-            records = [
-                {
-                    'record_id': 1,
-                    'session_id': session_id,
-                    'student_id': 'ST001',
-                    'checkpoint_time': datetime.now() - timedelta(hours=2),
-                    'checkpoint_type': 'entry',
-                    'verification_method': 'face',
-                    'confidence_score': 0.92,
-                    'attendance_status': 'present',
-                    'created_at': datetime.now() - timedelta(hours=2)
-                },
-                {
-                    'record_id': 2,
-                    'session_id': session_id,
-                    'student_id': 'ST001',
-                    'checkpoint_time': datetime.now() - timedelta(hours=1),
-                    'checkpoint_type': 'random',
-                    'verification_method': 'face',
-                    'confidence_score': 0.88,
-                    'attendance_status': 'present',
-                    'created_at': datetime.now() - timedelta(hours=1)
-                }
-            ]
-            return records
+            if not db.connect():
+                return []
+            query = """
+                SELECT 
+                    ar.record_id,
+                    ar.session_id,
+                    ar.student_id,
+                    ar.checkpoint_time,
+                    ar.checkpoint_type,
+                    ar.verification_method,
+                    ar.confidence_score,
+                    ar.attendance_status,
+                    ar.created_at
+                FROM attendance_records ar
+                WHERE ar.session_id = %s
+                ORDER BY ar.checkpoint_time ASC
+            """
+            # Use helper if available, else fall back to direct cursor
+            if hasattr(db, 'fetch_all'):
+                return db.fetch_all(query, [session_id])
+            db.cursor.execute(query, [session_id])
+            return db.cursor.fetchall()
+
+    def get_session_window(self, session_id: int):
+        """Fetch session start and end times for timeline scaling"""
+        with DatabaseManager() as db:
+            if not db.connect():
+                return None
+            query = """
+                SELECT session_date, start_time, end_time
+                FROM class_sessions
+                WHERE session_id = %s
+            """
+            if hasattr(db, 'fetch_one'):
+                return db.fetch_one(query, [session_id])
+            db.cursor.execute(query, [session_id])
+            return db.cursor.fetchone()
             
     def create_checkpoint_tooltip(self, record):
         """Create tooltip content for a checkpoint"""
@@ -152,10 +162,16 @@ class SessionTimeline:
         if student_id:
             records = [r for r in records if r['student_id'] == student_id]
         
-        # Calculate session duration
-        session_start = min(r['checkpoint_time'] for r in records)
-        session_end = max(r['checkpoint_time'] for r in records)
-        total_duration = session_end - session_start
+        # Calculate session duration using session window if available
+        window = self.get_session_window(session_id)
+        if window:
+            session_date = window['session_date']
+            session_start = datetime.combine(session_date, window['start_time'])
+            session_end = datetime.combine(session_date, window['end_time'])
+        else:
+            session_start = min(r['checkpoint_time'] for r in records)
+            session_end = max(r['checkpoint_time'] for r in records)
+        total_duration = max(session_end - session_start, timedelta(minutes=1))
         
         # Create timeline container
         st.markdown("""
@@ -173,8 +189,9 @@ class SessionTimeline:
         with st.expander("📋 Detailed Attendance Logs"):
             # Convert records to DataFrame for display
             df = pd.DataFrame(records)
-            df['checkpoint_time'] = df['checkpoint_time'].dt.strftime('%I:%M:%S %p')
-            df['created_at'] = df['created_at'].dt.strftime('%Y-%m-%d %I:%M:%S %p')
+            if not df.empty:
+                df['checkpoint_time'] = pd.to_datetime(df['checkpoint_time']).dt.strftime('%I:%M:%S %p')
+                df['created_at'] = pd.to_datetime(df['created_at']).dt.strftime('%Y-%m-%d %I:%M:%S %p')
             st.dataframe(df[[
                 'student_id', 'checkpoint_time', 'checkpoint_type',
                 'verification_method', 'confidence_score', 'attendance_status'

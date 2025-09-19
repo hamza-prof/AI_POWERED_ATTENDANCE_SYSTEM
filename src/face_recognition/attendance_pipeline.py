@@ -172,8 +172,7 @@ class AttendanceSystem:
                     'student_id': student_id,
                     'timestamp': timestamp,
                     'confidence': confidence,
-                    'method': 'face_recognition_with_liveness',
-                    'liveness_verified': True
+                    'method': 'face'
                 }
                 
                 # TODO: Implement attendance recording in DatabaseManager
